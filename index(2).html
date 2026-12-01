@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One a Day</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#d9482b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f4ef;--fg:#1b1b1a;--mut:#75726b;--card:#fff;--line:#dedad0;--acc:#d9482b;--accfg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121211;--fg:#f1efe9;--mut:#9a968c;--card:#1c1c1a;--line:#33322e;--acc:#ef6a4d;--accfg:#121211}}
+:root[data-theme="dark"]{--bg:#121211;--fg:#f1efe9;--mut:#9a968c;--card:#1c1c1a;--line:#33322e;--acc:#ef6a4d;--accfg:#121211}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+h1{font-size:18px;margin:0;font-weight:650;letter-spacing:-.01em}
+.stat{color:var(--mut);font-size:13px}
+nav{display:flex;gap:6px;padding:0 16px 10px}
+nav button,.chip{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:7px 14px;font:inherit;font-size:14px}
+nav button.on,.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+main{flex:1;min-height:0;overflow:auto;padding:0 16px 16px}
+.cam{position:relative;width:100%;max-width:520px;margin:0 auto;aspect-ratio:3/4;background:#000;border-radius:18px;overflow:hidden}
+.cam video,.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam img{opacity:.4;pointer-events:none}
+#count{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:120px;color:#fff;text-shadow:0 2px 20px #000}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#ddd;font-size:15px}
+.row{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px auto;max-width:520px;flex-wrap:wrap}
+.shutter{width:76px;height:76px;border-radius:50%;border:4px solid var(--fg);background:var(--acc);padding:0}
+.shutter:disabled{opacity:.4}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:12px;padding:10px 14px;font:inherit;font-size:14px}
+.btn.pri{background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+label.sl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+input[type=range]{width:130px}
+.note{max-width:520px;margin:6px auto;color:var(--mut);font-size:13px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;max-width:700px;margin:0 auto}
+.grid figure{margin:0;position:relative;aspect-ratio:3/4;border-radius:8px;overflow:hidden;background:var(--card)}
+.grid img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.grid figcaption{position:absolute;left:0;right:0;bottom:0;font-size:11px;color:#fff;background:linear-gradient(transparent,#000a);padding:10px 5px 3px}
+.modal{position:fixed;inset:0;background:#000e;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:20;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.modal img{max-width:100%;max-height:70vh;border-radius:10px;transform:scaleX(-1)}
+.modal .t{color:#fff;font-size:14px}
+.empty{text-align:center;color:var(--mut);margin-top:40px}
+</style>
+</head>
+<body>
+<header><h1>One a Day</h1><span class="stat" id="stat"></span></header>
+<nav><button id="tToday" class="on">Today</button><button id="tGal">Gallery</button></nav>
+<main>
+<section id="vToday">
+  <div class="cam"><video id="vid" autoplay playsinline muted></video><img id="ghost" alt=""><div id="count"></div><div id="msg">Starting the camera…</div></div>
+  <div class="row" id="fb" style="display:none"><label class="btn pri">Take photo with phone camera<input type="file" id="fi" accept="image/*" capture="user" hidden></label></div>
+  <div class="row"><label class="sl">Ghost <input type="range" id="op" min="0" max="90" value="40"></label><button class="chip on" id="tm">3 s timer</button></div>
+  <div class="row"><button class="shutter" id="shot" aria-label="Take photo" disabled></button></div>
+  <div class="note" id="tnote"></div>
+  <div class="row" id="after" style="display:none"><button class="btn pri" id="saveCopy">Save a copy to my phone</button></div>
+</section>
+<section id="vGal" style="display:none">
+  <div class="row"><button class="btn" id="play">▶ Preview timelapse</button><button class="btn pri" id="exp">Export all (.zip)</button></div>
+  <div class="note" id="bk"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">No photos yet. Take your first one on the Today tab.</div>
+</section>
+</main>
+<div class="modal" id="modal"><img id="mimg" alt=""><div class="t" id="mt"></div><div class="row"><button class="btn" id="mSave">Save photo</button><button class="btn" id="mDel">Delete</button><button class="btn" id="mClose">Close</button></div></div>
+<script src="jszip.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayKey=()=>keyOf(new Date());
+let dbp=null,mem=new Map(),stream=null,useTimer=true,urls=[],lastBlob=null;
+
+/* ---------- storage (IndexedDB, with in-memory fallback) ---------- */
+function openDB(){
+  if(dbp)return dbp;
+  dbp=new Promise((res,rej)=>{
+    try{
+      const r=indexedDB.open('one-a-day',1);
+      r.onupgradeneeded=()=>r.result.createObjectStore('p');
+      r.onsuccess=()=>res(r.result);
+      r.onerror=()=>rej(r.error);
+    }catch(e){rej(e)}
+  }).catch(()=>null);
+  return dbp;
+}
+async function allPhotos(){
+  const db=await openDB();
+  if(!db)return [...mem.entries()].sort((a,b)=>a[0]<b[0]?-1:1);
+  return new Promise(res=>{
+    const out=[];
+    try{
+      const c=db.transaction('p').objectStore('p').openCursor();
+      c.onsuccess=()=>{const x=c.result;if(x){out.push([x.key,x.value]);x.continue()}else res(out)};
+      c.onerror=()=>res(out);
+    }catch(e){res(out)}
+  });
+}
+async function putPhoto(k,blob){
+  const db=await openDB();
+  if(!db){mem.set(k,blob);return}
+  return new Promise(res=>{
+    try{const t=db.transaction('p','readwrite');t.objectStore('p').put(blob,k);t.oncomplete=()=>res();t.onerror=()=>{mem.set(k,blob);res()}}
+    catch(e){mem.set(k,blob);res()}
+  });
+}
+async function delPhoto(k){
+  mem.delete(k);
+  const db=await openDB();
+  if(!db)return;
+  return new Promise(res=>{try{const t=db.transaction('p','readwrite');t.objectStore('p').delete(k);t.oncomplete=()=>res();t.onerror=()=>res()}catch(e){res()}});
+}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- stats ---------- */
+function streakOf(keys){
+  const set=new Set(keys);let d=new Date();
+  if(!set.has(keyOf(d)))d.setDate(d.getDate()-1);
+  let n=0;while(set.has(keyOf(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+async function refreshStat(){
+  const ph=await allPhotos();const keys=ph.map(p=>p[0]);
+  $('stat').textContent=keys.length?(keys.length+(keys.length===1?' photo':' photos')+' · '+streakOf(keys)+'-day streak'):'';
+  return ph;
+}
+
+/* ---------- camera ---------- */
+async function startCam(){
+  if(stream)return;
+  $('msg').style.display='flex';$('msg').textContent='Starting the camera…';
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nomedia');
+    const s=await Promise.race([
+      navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:4096},height:{ideal:3072}},audio:false}),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))
+    ]);
+    stream=s;
+    $('vid').srcObject=s;
+    try{$('vid').play().catch(()=>{})}catch(e){}
+    $('msg').style.display='none';$('fb').style.display='none';$('shot').disabled=false;
+  }catch(e){
+    $('msg').textContent='The live camera couldn’t start ('+(e&&e.message||'blocked')+'). Check that camera access is allowed for this site in your browser settings, or use the button below to take today’s photo with your phone’s camera app instead.';
+    $('fb').style.display='flex';
+  }
+}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;$('vid').srcObject=null;$('shot').disabled=true}}
+
+async function loadGhost(){
+  const ph=await refreshStat();const t=todayKey();
+  const prev=ph.filter(p=>p[0]<t).pop()||ph.filter(p=>p[0]!==t).pop();
+  const g=$('ghost');
+  if(g.dataset.u){URL.revokeObjectURL(g.dataset.u);g.dataset.u=''}
+  if(prev){const u=URL.createObjectURL(prev[1]);g.dataset.u=u;g.src=u;g.style.display='block'}
+  else{g.removeAttribute('src');g.style.display='none'}
+  const has=ph.some(p=>p[0]===t);
+  $('tnote').textContent=has?'Today’s photo is done ✓ Taking another will replace it.':(prev?'Line yourself up with the faint ghost of your last photo.':'First photo! Pick a spot and lighting you can reuse every day.');
+}
+
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+async function shoot(){
+  const v=$('vid');if(!stream||!v.videoWidth)return;
+  $('shot').disabled=true;
+  if(useTimer){const c=$('count');c.style.display='flex';for(let i=3;i>0;i--){c.textContent=i;await wait(1000)}c.style.display='none'}
+  const cv=document.createElement('canvas');cv.width=v.videoWidth;cv.height=v.videoHeight;
+  cv.getContext('2d').drawImage(v,0,0);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',0.95));
+  if(!blob){$('shot').disabled=false;return}
+  lastBlob=blob;
+  await putPhoto(todayKey(),blob);
+  $('after').style.display='flex';
+  await loadGhostKeep();
+  $('shot').disabled=false;
+}
+async function loadGhostKeep(){
+  /* keep the ghost on the previous day's photo; just refresh stats and note */
+  const ph=await refreshStat();
+  $('tnote').textContent='Saved in the app ✓ Tap “Save a copy” to also keep a file on your phone.';
+}
+
+async function saveFile(name,data){
+  let dl=null;
+  try{dl=window.claude&&await window.claude.use('downloads')}catch(e){}
+  if(dl){
+    try{await dl.save({filename:name,data});return true}
+    catch(e){if(e&&e.code!=='declined')alert('Couldn’t save the file ('+(e.code||'error')+').');return false}
+  }
+  const blob=data instanceof Blob?data:new Blob([data]);
+  const u=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),10000);
+  return true;
+}
+
+/* ---------- gallery ---------- */
+async function showGallery(){
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];
+  const ph=await refreshStat();const g=$('grid');g.textContent='';
+  $('empty').style.display=ph.length?'none':'block';
+  [...ph].reverse().forEach(([k,b])=>{
+    const u=URL.createObjectURL(b);urls.push(u);
+    const f=document.createElement('figure'),i=document.createElement('img'),c=document.createElement('figcaption');
+    i.src=u;i.loading='lazy';c.textContent=k;f.append(i,c);f.onclick=()=>openModal(k,b,u);g.append(f);
+  });
+  let last=null;try{last=localStorage.getItem('lastBackup')}catch(e){}
+  const days=last?Math.floor((Date.now()-Number(last))/864e5):null;
+  $('bk').textContent=ph.length?(last?('Last export: '+days+' day'+(days===1?'':'s')+' ago.'+(days>30?' Time for a fresh backup.':'')):'Not exported yet. Export now and then, since browser storage can be cleared.'):'';
+}
+let cur=null;
+function openModal(k,b,u){cur={k,b};$('mimg').src=u;$('mt').textContent=k;$('modal').style.display='flex'}
+$('mClose').onclick=()=>{clearInterval(pl);$('modal').style.display='none'};
+$('mSave').onclick=()=>cur&&saveFile(cur.k+'.jpg',cur.b);
+$('mDel').onclick=async()=>{
+  if(!cur||!confirm('Delete the photo from '+cur.k+'?'))return;
+  await delPhoto(cur.k);$('modal').style.display='none';showGallery();
+};
+let pl=null;
+$('play').onclick=async()=>{
+  const ph=await allPhotos();if(ph.length<2){alert('Take at least two photos to preview a timelapse.');return}
+  const us=ph.map(p=>URL.createObjectURL(p[1]));let i=0;
+  cur=null;$('mimg').src=us[0];$('mt').textContent=ph[0][0];$('modal').style.display='flex';
+  clearInterval(pl);
+  pl=setInterval(()=>{
+    if($('modal').style.display==='none'){clearInterval(pl);us.forEach(u=>URL.revokeObjectURL(u));return}
+    i=(i+1)%us.length;$('mimg').src=us[i];$('mt').textContent=ph[i][0];
+  },150);
+};
+$('exp').onclick=async()=>{
+  const ph=await allPhotos();if(!ph.length)return;
+  if(!window.JSZip){alert('The zip tool didn’t load. Check your connection and reload.');return}
+  $('exp').disabled=true;$('exp').textContent='Packing…';
+  try{
+    const z=new JSZip();ph.forEach(([k,b])=>z.file(k+'.jpg',b));
+    const out=await z.generateAsync({type:'blob',compression:'STORE'});
+    const ok=await saveFile('one-a-day-'+todayKey()+'.zip',out);
+    if(ok){try{localStorage.setItem('lastBackup',String(Date.now()))}catch(e){}}
+  }catch(e){alert('Export failed.')}
+  $('exp').disabled=false;$('exp').textContent='Export all (.zip)';showGallery();
+};
+
+/* ---------- wiring ---------- */
+$('op').oninput=e=>{$('ghost').style.opacity=e.target.value/100};
+$('tm').onclick=()=>{useTimer=!useTimer;$('tm').classList.toggle('on',useTimer)};
+$('shot').onclick=shoot;
+$('fi').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  lastBlob=f;await putPhoto(todayKey(),f);
+  $('after').style.display='flex';await loadGhostKeep();e.target.value='';
+};
+$('saveCopy').onclick=()=>lastBlob&&saveFile(todayKey()+'.jpg',lastBlob);
+function tab(t){
+  const today=t==='today';
+  $('vToday').style.display=today?'block':'none';$('vGal').style.display=today?'none':'block';
+  $('tToday').classList.toggle('on',today);$('tGal').classList.toggle('on',!today);
+  if(today){loadGhost();startCam()}else{stopCam();showGallery()}
+}
+$('tToday').onclick=()=>tab('today');$('tGal').onclick=()=>tab('gal');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();else if($('vToday').style.display!=='none')startCam()});
+tab('today');
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+</script>
+</body>
+</html>
